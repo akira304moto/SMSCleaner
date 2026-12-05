@@ -1,0 +1,65 @@
+#!/bin/bash
+# 把 smsgui.swift 打包成 SMSCleaner.app（只需要命令行工具）
+# 同目录若有 icon.swift，会先编译运行它生成 AppIcon.icns 并放进应用包
+set -e
+cd "$(dirname "$0")"
+
+APP="SMSCleaner.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+
+swiftc -O smsgui.swift -o "$APP/Contents/MacOS/SMSCleaner" -framework Cocoa
+
+# ---- 图标：icon.swift 用代码绘制并生成 .icns ----
+ICON_KEY=""
+if [ -f icon.swift ]; then
+    TMP="$(mktemp -d)"
+    swiftc -O icon.swift -o "$TMP/mkicon" -framework Cocoa
+    if "$TMP/mkicon" "$APP/Contents/Resources/AppIcon.icns"; then
+        ICON_KEY="<key>CFBundleIconFile</key><string>AppIcon</string>"
+    fi
+    rm -rf "$TMP"
+else
+    echo "提示: 未找到 icon.swift，使用默认图标"
+fi
+
+cat > "$APP/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key><string>SMSCleaner</string>
+    <key>CFBundleIdentifier</key><string>local.smscleaner</string>
+    <key>CFBundleName</key><string>SMSCleaner</string>
+    <key>CFBundleDisplayName</key><string>SMSCleaner</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>zh-Hans</string>
+    </array>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSHighResolutionCapable</key><true/>
+    $ICON_KEY
+</dict>
+</plist>
+EOF
+
+# 清理扩展属性后进行本地临时签名（兼容 iCloud 同步目录）
+STAGE_DIR="$(mktemp -d)"
+cp -R "$APP" "$STAGE_DIR/$APP"
+xattr -cr "$STAGE_DIR/$APP"
+codesign --force --deep --sign - "$STAGE_DIR/$APP"
+rm -rf "$APP"
+mv "$STAGE_DIR/$APP" "$APP"
+rmdir "$STAGE_DIR" 2>/dev/null || true
+
+# 刷新 Finder 的图标缓存
+touch "$APP"
+
+echo "完成: $(pwd)/$APP"
+echo "首次使用: 系统设置 > 隐私与安全性 > 完全磁盘访问权限 > 点 + 添加 $APP"
