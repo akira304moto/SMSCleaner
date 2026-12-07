@@ -75,11 +75,16 @@ swiftc -O smsgui.swift -o smsgui -framework Cocoa
 
 ```text
 SMSCleaner/
-├── smsgui.swift   # Core SQLite engine, sender filters, AppKit UI, preview & undo stack
-├── icon.swift     # Programmatic CoreGraphics icon generator (AppIcon.icns)
-├── build.sh       # Build, icon generation, packaging & ad-hoc signing script
-├── README.md      # English README
-└── README_ZH.md   # Chinese documentation
+├── Sources/
+│   └── smsgui.swift        # Core SQLite engine, sender filters, AppKit UI, preview & undo stack
+├── Resources/
+│   ├── AppIcon.icns        # macOS app icon
+│   └── AppIcon.png         # High-resolution icon preview
+├── Tools/
+│   └── icon.swift          # Programmatic CoreGraphics fallback icon generator
+├── build.sh                # Build, packaging & ad-hoc signing script
+├── README.md               # English README
+└── README_ZH.md            # Chinese documentation
 ```
 
 ## License

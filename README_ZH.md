@@ -75,11 +75,16 @@ swiftc -O smsgui.swift -o smsgui -framework Cocoa
 
 ```text
 SMSCleaner/
-├── smsgui.swift   # 核心逻辑：SQLite 读写、号段识别、AppKit 界面、预览与撤销栈
-├── icon.swift     # CoreGraphics 绘制生成 AppIcon.icns
-├── build.sh       # 编译、图标生成、打包与签名脚本
-├── README.md      # English README
-└── README_ZH.md   # 中文说明文档
+├── Sources/
+│   └── smsgui.swift        # 核心逻辑：SQLite 读写、号段识别、AppKit 界面、预览与撤销栈
+├── Resources/
+│   ├── AppIcon.icns        # macOS 应用图标
+│   └── AppIcon.png         # 高清图标预览
+├── Tools/
+│   └── icon.swift          # CoreGraphics 图标回退生成脚本
+├── build.sh                # 编译、打包与签名脚本
+├── README.md               # English README
+└── README_ZH.md            # 中文说明文档
 ```
 
 ## 开源协议

@@ -1,29 +1,30 @@
 #!/bin/bash
-# 把 smsgui.swift 打包成 SMSCleaner.app（只需要命令行工具）
-# 同目录若有 icon.swift，会先编译运行它生成 AppIcon.icns 并放进应用包
+# 把 Sources/smsgui.swift 打包成 build/SMSCleaner.app（只需要命令行工具）
+# 优先使用 Resources/AppIcon.icns，缺失时使用 Tools/icon.swift 生成
 set -e
 cd "$(dirname "$0")"
 
-APP="SMSCleaner.app"
+APP_NAME="SMSCleaner.app"
+APP="build/$APP_NAME"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-swiftc -O smsgui.swift -o "$APP/Contents/MacOS/SMSCleaner" -framework Cocoa
+swiftc -O Sources/smsgui.swift -o "$APP/Contents/MacOS/SMSCleaner" -framework Cocoa
 
-# ---- 图标：优先使用已准备好的 AppIcon.icns，缺失时再用 icon.swift 生成 ----
+# ---- 图标：优先使用 Resources/AppIcon.icns，缺失时再用 Tools/icon.swift 生成 ----
 ICON_KEY=""
-if [ -f AppIcon.icns ]; then
-    cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+if [ -f Resources/AppIcon.icns ]; then
+    cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
     ICON_KEY="<key>CFBundleIconFile</key><string>AppIcon</string>"
-elif [ -f icon.swift ]; then
+elif [ -f Tools/icon.swift ]; then
     TMP="$(mktemp -d)"
-    swiftc -O icon.swift -o "$TMP/mkicon" -framework Cocoa
+    swiftc -O Tools/icon.swift -o "$TMP/mkicon" -framework Cocoa
     if "$TMP/mkicon" "$APP/Contents/Resources/AppIcon.icns"; then
         ICON_KEY="<key>CFBundleIconFile</key><string>AppIcon</string>"
     fi
     rm -rf "$TMP"
 else
-    echo "提示: 未找到 AppIcon.icns 或 icon.swift，使用默认图标"
+    echo "提示: 未找到 Resources/AppIcon.icns 或 Tools/icon.swift，使用默认图标"
 fi
 
 cat > "$APP/Contents/Info.plist" <<EOF
@@ -54,11 +55,11 @@ EOF
 
 # 清理扩展属性后进行本地临时签名（兼容 iCloud 同步目录）
 STAGE_DIR="$(mktemp -d)"
-cp -R "$APP" "$STAGE_DIR/$APP"
-xattr -cr "$STAGE_DIR/$APP"
-codesign --force --deep --sign - "$STAGE_DIR/$APP"
+cp -R "$APP" "$STAGE_DIR/$APP_NAME"
+xattr -cr "$STAGE_DIR/$APP_NAME"
+codesign --force --deep --sign - "$STAGE_DIR/$APP_NAME"
 rm -rf "$APP"
-mv "$STAGE_DIR/$APP" "$APP"
+mv "$STAGE_DIR/$APP_NAME" "$APP"
 rmdir "$STAGE_DIR" 2>/dev/null || true
 
 # 刷新 Finder 的图标缓存
