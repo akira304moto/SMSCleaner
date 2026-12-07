@@ -10,9 +10,12 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 swiftc -O smsgui.swift -o "$APP/Contents/MacOS/SMSCleaner" -framework Cocoa
 
-# ---- 图标：icon.swift 用代码绘制并生成 .icns ----
+# ---- 图标：优先使用已准备好的 AppIcon.icns，缺失时再用 icon.swift 生成 ----
 ICON_KEY=""
-if [ -f icon.swift ]; then
+if [ -f AppIcon.icns ]; then
+    cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+    ICON_KEY="<key>CFBundleIconFile</key><string>AppIcon</string>"
+elif [ -f icon.swift ]; then
     TMP="$(mktemp -d)"
     swiftc -O icon.swift -o "$TMP/mkicon" -framework Cocoa
     if "$TMP/mkicon" "$APP/Contents/Resources/AppIcon.icns"; then
@@ -20,7 +23,7 @@ if [ -f icon.swift ]; then
     fi
     rm -rf "$TMP"
 else
-    echo "提示: 未找到 icon.swift，使用默认图标"
+    echo "提示: 未找到 AppIcon.icns 或 icon.swift，使用默认图标"
 fi
 
 cat > "$APP/Contents/Info.plist" <<EOF
@@ -33,8 +36,8 @@ cat > "$APP/Contents/Info.plist" <<EOF
     <key>CFBundleName</key><string>SMSCleaner</string>
     <key>CFBundleDisplayName</key><string>SMSCleaner</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>1.0.1</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleLocalizations</key>
     <array>

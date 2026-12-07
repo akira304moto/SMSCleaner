@@ -1,0 +1,91 @@
+# SMSCleaner（信息搜索删除工具）
+
+[English](README.md) | 中文
+
+一款面向 macOS 14+ 的原生 AppKit 桌面工具，用于快速检索本机「信息（Messages）」数据库（`~/Library/Messages/chat.db`），并将选中的垃圾短信或验证码批量移入系统的「最近删除」。仅需 Command Line Tools 即可编译，无第三方依赖。
+
+## 工作原理
+
+- macOS 14 及以上版本的「最近删除」由 `chat.db` 中的 `chat_recoverable_message_join` 表记录。
+- 删除操作会将选中消息写入 `chat_recoverable_message_join`（标记 `ck_sync_state = 0` 待同步）并从 `chat_message_join` 摘除关联，与系统「信息」App 行为一致，而非直接物理抹除；在「最近删除」视图中可一键撤销删除。
+- 「备份 chat.db 到下载」与「重启“信息”和 imagent」均为独立操作按钮，删除操作本身不会强行自动重启或覆盖备份，将控制权留给用户。
+
+## 核心特性
+
+- **多维即时搜索**：
+  - 支持按 **全部字段 / 仅内容 / 仅会话 / 仅发送者** 4 种范围检索，留空即浏览全部记录；输入法组字期间自动防抖不触发搜索。
+  - 支持 **繁简通配** 搜索（基于 ICU `Hans-Hant` 转换），自动解析 `attributedBody` 中的消息正文。
+- **一键号段快捷过滤**：
+  - 内置 **106**（行业/验证码/营销网关）、**95**（95xxx 银行/保险/客服）、**运营商**（10086/10010/10000/10001/10011）、**+86**、**国际**、**邮箱**、**非号码**（如企业名称或字母编号）7 类可多选快捷筛选按钮。
+- **三视图工作流**：
+  - **待处理**：常规搜索结果，可批量移入最近删除或加入保留列表。
+  - **已保留**：受保护的消息列表（通过 `guid` 稳定追踪，持久化保存），避免误删重要短信。
+  - **最近删除**：查看已在 `chat_recoverable_message_join` 中的记录，支持一键撤销删除。
+- **高效交互与安全保障**：
+  - **空格快速预览**：选中条目按空格键弹出无焦点毛玻璃浮动预览面板，支持方向键切换与 `Space`/`Esc` 关闭。
+  - **多列点击排序**：点击表头在升序、降序、默认（时间倒序）间循环切换，排序前后保持选中项。
+  - **完整撤销 / 重做**：保留、取消保留、删除、撤销删除均支持 `⌘Z` / `⇧⌘Z`（最多 50 步）。
+  - **进度导出与载入**：可将保留列表导出为 `.plist` 至「下载」（`SMSCleaner-progress-YYYYMMDD-HHMMSS.plist`），并随时载入合并；`.app` 版与命令行版通过共享偏好域 `local.smscleaner.shared` 互通。
+  - **一键数据库备份**：将 `chat.db`、`chat.db-wal` 与 `chat.db-shm` 完整备份至 `~/Downloads/chat.db-backup-<时间戳>`。
+  - **自动感知外部变更**：切回应用窗口时自动检测 `chat.db` 修改时间并刷新列表。
+
+## 系统要求与权限
+
+- **操作系统**：macOS 14.0 或更高版本（依赖 `chat_recoverable_message_join` 表）
+- **编译环境**：仅需 Xcode Command Line Tools（`xcode-select --install`）
+- **完全磁盘访问权限（Full Disk Access）**：
+  - 读写 `~/Library/Messages/chat.db` 需要此权限。
+  - 首次使用请前往：**系统设置 → 隐私与安全性 → 完全磁盘访问权限**，点击 `+` 添加 `SMSCleaner.app`（若直接运行命令行二进制，则需授权所用终端），完成后重启应用生效。
+
+## 构建与运行
+
+```bash
+./build.sh
+open SMSCleaner.app
+```
+
+也可直接编译为命令行可执行文件运行：
+
+```bash
+swiftc -O smsgui.swift -o smsgui -framework Cocoa
+./smsgui
+```
+
+## 常用快捷键
+
+| 快捷键 | 功能 |
+| :--- | :--- |
+| `⌘ F` | 聚焦搜索框 |
+| `Space` | 打开 / 关闭选中消息的全文预览 |
+| `Esc` | 关闭预览 / 清空搜索框 |
+| `⌫` 或 `⌘ ⌫` | 将选中消息移入「最近删除」 |
+| `⌘ E` | 保留选中 / 取消保留 / 撤销删除（随当前标签页切换） |
+| `⌥ ⌘ A` | 全选当前列表结果 |
+| `⌘ Z` / `⇧ ⌘ Z` | 撤销 / 重做操作 |
+
+## 推荐清理流程
+
+1. 授权完全磁盘访问权限后打开 `SMSCleaner.app`。
+2. 建议先点击 **「备份 chat.db 到下载」** 留存原始数据库快照。
+3. 使用关键词或号段按钮筛选目标短信，对需要留存的条目按 `⌘E` 标记为「保留」。
+4. 选中待清理短信按 `⌫` 移入「最近删除」（建议每批约 90 条以内以避免触发 iCloud 同步限流）。
+5. 清理完成后点击 **「重启“信息”和 imagent」**，让系统重新加载数据库并触发 iCloud 同步。
+
+## 项目结构
+
+```text
+SMSCleaner/
+├── smsgui.swift   # 核心逻辑：SQLite 读写、号段识别、AppKit 界面、预览与撤销栈
+├── icon.swift     # CoreGraphics 绘制生成 AppIcon.icns
+├── build.sh       # 编译、图标生成、打包与签名脚本
+├── README.md      # English README
+└── README_ZH.md   # 中文说明文档
+```
+
+## 开源协议
+
+本项目采用 [GNU General Public License v3.0](LICENSE) 开源协议。
+
+## 支持与赞助
+
+如果这个项目对你有帮助，欢迎通过 [Buy Me a Coffee](https://buymeacoffee.com/akira304moto) 请作者喝杯咖啡。
