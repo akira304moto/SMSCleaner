@@ -1,4 +1,4 @@
-# SMSCleaner
+# <img src="Resources/readme_icon.png" width="36" align="absmiddle" alt="SMSCleaner"> SMSCleaner
 
 English | [中文](README_ZH.md)
 

@@ -1,4 +1,4 @@
-# SMSCleaner（信息搜索删除工具）
+# <img src="Resources/readme_icon.png" width="36" align="absmiddle" alt="SMSCleaner"> SMSCleaner（信息搜索删除工具）
 
 [English](README.md) | 中文
 
