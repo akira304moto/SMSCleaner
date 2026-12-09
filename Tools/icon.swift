@@ -1,11 +1,11 @@
 // icon.swift — 用代码绘制应用图标，并直接生成 AppIcon.icns（不需要 PNG、sips 或 iconutil）
 //
 // 编译并运行:
-//   swiftc -O icon.swift -o mkicon -framework Cocoa
+//   swiftc -O Tools/icon.swift -o mkicon -framework Cocoa
 //   ./mkicon                 # 生成 ./AppIcon.icns
 //   ./mkicon 路径/AppIcon.icns
 //
-// build_app.sh 会自动调用它，并把结果放进 SMSCleaner.app。
+// build.sh 会自动调用它，并把结果放进 SMSCleaner.app。
 
 import Cocoa
 
@@ -126,7 +126,7 @@ func drawIcon() {
 func makeBitmap(_ px: Int) -> NSBitmapImageRep {
     guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px,
                                      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                                     colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else {
+                                     colorSpaceName: .calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0) else {
         fatalError("无法创建 \(px)x\(px) 位图")
     }
     return rep

@@ -1,15 +1,18 @@
 #!/bin/bash
-# 把 Sources/smsgui.swift 打包成 build/SMSCleaner.app（只需要命令行工具）
+# 把 Sources/*.swift 打包成 build/SMSCleaner.app（只需要命令行工具）
 # 优先使用 Resources/AppIcon.icns，缺失时使用 Tools/icon.swift 生成
-set -e
+set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_NAME="SMSCleaner.app"
 APP="build/$APP_NAME"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/en.lproj" "$APP/Contents/Resources/zh-Hans.lproj"
 
-swiftc -O Sources/smsgui.swift -o "$APP/Contents/MacOS/SMSCleaner" -framework Cocoa
+STAGE_DIR="$(mktemp -d)"
+trap 'rm -rf "$STAGE_DIR"' EXIT
+
+swiftc -O Sources/*.swift -o "$APP/Contents/MacOS/SMSCleaner" -framework Cocoa
 
 # ---- 图标：优先使用 Resources/AppIcon.icns，缺失时再用 Tools/icon.swift 生成 ----
 ICON_KEY=""
@@ -17,12 +20,10 @@ if [ -f Resources/AppIcon.icns ]; then
     cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
     ICON_KEY="<key>CFBundleIconFile</key><string>AppIcon</string>"
 elif [ -f Tools/icon.swift ]; then
-    TMP="$(mktemp -d)"
-    swiftc -O Tools/icon.swift -o "$TMP/mkicon" -framework Cocoa
-    if "$TMP/mkicon" "$APP/Contents/Resources/AppIcon.icns"; then
+    swiftc -O Tools/icon.swift -o "$STAGE_DIR/mkicon" -framework Cocoa
+    if "$STAGE_DIR/mkicon" "$APP/Contents/Resources/AppIcon.icns"; then
         ICON_KEY="<key>CFBundleIconFile</key><string>AppIcon</string>"
     fi
-    rm -rf "$TMP"
 else
     echo "提示: 未找到 Resources/AppIcon.icns 或 Tools/icon.swift，使用默认图标"
 fi
@@ -37,8 +38,8 @@ cat > "$APP/Contents/Info.plist" <<EOF
     <key>CFBundleName</key><string>SMSCleaner</string>
     <key>CFBundleDisplayName</key><string>SMSCleaner</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.0.1</string>
-    <key>CFBundleVersion</key><string>2</string>
+    <key>CFBundleShortVersionString</key><string>1.0.2</string>
+    <key>CFBundleVersion</key><string>3</string>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleLocalizations</key>
     <array>
@@ -54,13 +55,14 @@ cat > "$APP/Contents/Info.plist" <<EOF
 EOF
 
 # 清理扩展属性后进行本地临时签名（兼容 iCloud 同步目录）
-STAGE_DIR="$(mktemp -d)"
 cp -R "$APP" "$STAGE_DIR/$APP_NAME"
 xattr -cr "$STAGE_DIR/$APP_NAME"
 codesign --force --deep --sign - "$STAGE_DIR/$APP_NAME"
+codesign --verify --deep --strict "$STAGE_DIR/$APP_NAME"
+mkdir -p build
+touch build/.metadata_never_index
 rm -rf "$APP"
-mv "$STAGE_DIR/$APP_NAME" "$APP"
-rmdir "$STAGE_DIR" 2>/dev/null || true
+ditto --norsrc --noextattr "$STAGE_DIR/$APP_NAME" "$APP"
 
 # 刷新 Finder 的图标缓存
 touch "$APP"
