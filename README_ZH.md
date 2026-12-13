@@ -35,7 +35,8 @@
 - **编译环境**：仅需 Xcode Command Line Tools（`xcode-select --install`）
 - **完全磁盘访问权限（Full Disk Access）**：
   - 读写 `~/Library/Messages/chat.db` 需要此权限。
-  - 首次使用请前往：**系统设置 → 隐私与安全性 → 完全磁盘访问权限**，点击 `+` 添加 `build/SMSCleaner.app`（若直接运行命令行二进制，则需授权所用终端），完成后重启应用生效。
+  - 首次启动或权限失效时，应用内置**完全磁盘访问权限引导页**，提供「打开系统设置」「在 Finder 中显示」「重新启动应用」一键按钮（应用菜单中也随时可打开权限设置），授权后会自动检测并直接进入主界面。
+  - 手动路径：**系统设置 → 隐私与安全性 → 完全磁盘访问权限**，点击 `+` 添加或拖入 `build/SMSCleaner.app`（若直接运行命令行二进制，则需授权所用终端），返回窗口或重启应用即可生效。
   - 提示：`build.sh` 使用临时自签名（`codesign --sign -`），每次重新编译后签名哈希会变化，可能需要重新在完全磁盘访问权限中勾选或重新添加。
 
 ## 构建与运行
@@ -81,8 +82,9 @@ SMSCleaner/
 │   ├── Models.swift            # 消息模型、号段分类器与共享偏好设置
 │   ├── TypedStreamParser.swift # 零拷贝 attributedBody 解码器
 │   ├── ChatDatabase.swift      # SQLite 读写引擎、事务与在线备份
-│   ├── SystemActions.swift     # 信息 / imagent 进程控制
+│   ├── SystemActions.swift     # 信息 / imagent 进程控制及系统设置 / 重启辅助
 │   ├── Views.swift             # 自定义 AppKit 视图组件
+│   ├── PermissionGuideView.swift # 完全磁盘访问权限引导页视图
 │   ├── PreviewController.swift # 浮动预览面板控制器
 │   ├── AppDelegate.swift       # 主窗口控制器与撤销重做栈
 │   └── main.swift              # 程序入口

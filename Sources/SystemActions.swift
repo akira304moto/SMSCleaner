@@ -31,4 +31,30 @@ enum SystemActions {
             NSWorkspace.shared.openApplication(at: url, configuration: cfg)
         }
     }
+
+    static func openFullDiskAccessSettings() {
+        let modern = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles")
+        let legacy = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
+        if let url = modern, NSWorkspace.shared.open(url) {
+            return
+        }
+        if let url = legacy {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    static func revealCurrentAppInFinder() {
+        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+    }
+
+    static func relaunchCurrentApp() {
+        let bundlePath = Bundle.main.bundlePath
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "sleep 0.4; /usr/bin/open -n \"$1\"", "_", bundlePath]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        try? p.run()
+        NSApp.terminate(nil)
+    }
 }

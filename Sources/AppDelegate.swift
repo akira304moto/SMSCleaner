@@ -53,6 +53,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     var keepMenuItem: NSMenuItem?
     var toastView: NSView?
     private var isMutatingDB = false
+    private let mainContainer = NSView()
+    private var permissionGuide: PermissionGuideView?
+    private var permissionTimer: Timer?
+    private var isShowingPermissionGuide = false
 
     private let tokenLock = NSLock()
     private var _searchToken = 0
@@ -121,7 +125,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         )
         window.title = L10n.t("信息搜索删除工具", "SMSCleaner")
         window.center()
-        let content = window.contentView!
+        let rootContent = window.contentView!
+        mainContainer.frame = rootContent.bounds
+        mainContainer.autoresizingMask = [.width, .height]
+        rootContent.addSubview(mainContainer)
+        let content = mainContainer
 
         searchField.placeholderString = L10n.t("输入关键词即时搜索（留空显示全部）", "Search messages instantly (leave blank to show all)")
         searchField.frame = NSRect(x: 242, y: 558, width: 596, height: 28)
@@ -291,45 +299,67 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         if database.hasFullDiskAccess() {
-            runSearch(keyword: "", userInitiated: false, forceReload: true)
+            showMainInterface(loadData: true)
         } else {
-            showPermissionAlert()
+            showPermissionGuide()
         }
     }
 
-    func showPermissionAlert() {
-        let a = NSAlert()
-        a.alertStyle = .warning
-        a.messageText = L10n.t("需要“完全磁盘访问权限”", "Full Disk Access Required")
-        a.informativeText = L10n.t(
-            """
-            读取和修改“信息”的数据库（~/Library/Messages/chat.db）需要此权限。
+    func showPermissionGuide() {
+        guard let rootContent = window.contentView else { return }
+        isShowingPermissionGuide = true
+        previewController?.close()
+        mainContainer.isHidden = true
 
-            1. 点“打开系统设置”，进入 隐私与安全性 > 完全磁盘访问权限
-            2. 点 “+” 添加本应用（可点“在 Finder 中显示本应用”后拖进去），并打开开关
-            3. 完全退出并重新打开本应用（权限只对新启动的进程生效）
-            """,
-            """
-            Full Disk Access is required to read and modify the Messages database (~/Library/Messages/chat.db).
-
-            1. Click "Open System Settings" and go to Privacy & Security > Full Disk Access
-            2. Click "+" to add this app (or click "Reveal in Finder" and drag it in), then enable it
-            3. Quit and relaunch this app for the permission to take effect
-            """
-        )
-        a.addButton(withTitle: L10n.t("打开系统设置", "Open System Settings"))
-        a.addButton(withTitle: L10n.t("在 Finder 中显示本应用", "Reveal in Finder"))
-        a.addButton(withTitle: L10n.t("稍后", "Later"))
-        switch a.runModal() {
-        case .alertFirstButtonReturn:
-            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
-                NSWorkspace.shared.open(url)
-            }
-        case .alertSecondButtonReturn:
-            NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
-        default:
-            break
+        let guide: PermissionGuideView
+        if let existing = permissionGuide {
+            guide = existing
+        } else {
+            guide = PermissionGuideView(frame: rootContent.bounds)
+            guide.autoresizingMask = [.width, .height]
+            guide.onOpenSettings = { SystemActions.openFullDiskAccessSettings() }
+            guide.onRevealApp = { SystemActions.revealCurrentAppInFinder() }
+            guide.onRelaunch = { SystemActions.relaunchCurrentApp() }
+            rootContent.addSubview(guide)
+            permissionGuide = guide
         }
+        guide.frame = rootContent.bounds
+        guide.isHidden = false
+        startPermissionMonitor()
+    }
+
+    private func showMainInterface(loadData: Bool) {
+        isShowingPermissionGuide = false
+        stopPermissionMonitor()
+        permissionGuide?.isHidden = true
+        mainContainer.isHidden = false
+        if loadData {
+            runSearch(keyword: currentKeyword, userInitiated: false, forceReload: true)
+        }
+    }
+
+    private func startPermissionMonitor() {
+        stopPermissionMonitor()
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            guard let self, self.isShowingPermissionGuide else { return }
+            if self.database.hasFullDiskAccess() {
+                self.showMainInterface(loadData: true)
+                self.showToast(L10n.t("已获得完全磁盘访问权限", "Full Disk Access granted"), duration: 2.5)
+            }
+        }
+    }
+
+    private func stopPermissionMonitor() {
+        permissionTimer?.invalidate()
+        permissionTimer = nil
+    }
+
+    @objc func openPermissionSettingsAction() {
+        SystemActions.openFullDiskAccessSettings()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        stopPermissionMonitor()
     }
 
     func setupMenu() {
@@ -338,6 +368,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         let appItem = NSMenuItem()
         main.addItem(appItem)
         let appMenu = NSMenu()
+        let permItem = NSMenuItem(
+            title: L10n.t("打开完全磁盘访问权限设置…", "Open Full Disk Access Settings…"),
+            action: #selector(openPermissionSettingsAction),
+            keyEquivalent: ""
+        )
+        permItem.target = self
+        appMenu.addItem(permItem)
+        appMenu.addItem(.separator())
         appMenu.addItem(withTitle: L10n.t("退出", "Quit SMSCleaner"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
 
@@ -484,7 +522,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     private func handleError(_ e: Error, title: String) {
         if let te = e as? ToolError {
             if te.permission || !database.hasFullDiskAccess() {
-                showPermissionAlert()
+                showPermissionGuide()
             } else {
                 alert(title, te.msg)
             }
@@ -536,6 +574,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if isShowingPermissionGuide {
+            let blocked: [Selector] = [
+                #selector(deleteSelected),
+                #selector(toggleKeep),
+                #selector(selectAllResults),
+                #selector(focusSearchFieldAction),
+                #selector(undoAction),
+                #selector(redoAction),
+            ]
+            if let action = item.action, blocked.contains(action) {
+                return false
+            }
+            return true
+        }
         if item.action == #selector(deleteSelected) {
             return !(window.firstResponder is NSText)
                 && !isMutatingDB
@@ -845,7 +897,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     }
 
     func applicationDidBecomeActive(_ n: Notification) {
-        guard window != nil, database.hasFullDiskAccess() else { return }
+        guard window != nil else { return }
+        if isShowingPermissionGuide {
+            if database.hasFullDiskAccess() {
+                showMainInterface(loadData: true)
+                showToast(L10n.t("已获得完全磁盘访问权限", "Full Disk Access granted"), duration: 2.5)
+            }
+            return
+        }
+        guard database.hasFullDiskAccess() else {
+            showPermissionGuide()
+            return
+        }
         if database.currentStamp() != loadedStamp {
             runSearch(keyword: currentKeyword, userInitiated: false, forceReload: true)
         }

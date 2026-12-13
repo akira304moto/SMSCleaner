@@ -35,7 +35,8 @@ A native AppKit utility for macOS 14+ that lets you instantly search your local 
 - **Build environment**: Xcode Command Line Tools (`xcode-select --install`) only
 - **Full Disk Access**:
   - Required to read and write `~/Library/Messages/chat.db`.
-  - Go to **System Settings → Privacy & Security → Full Disk Access**, click `+`, add `build/SMSCleaner.app` (or your terminal app if running the CLI binary), and relaunch.
+  - When permission is missing on launch (or revoked), SMSCleaner displays an in-app **Full Disk Access Guide** with one-click buttons to **Open System Settings**, **Reveal in Finder**, or **Relaunch App** (also accessible anytime from the app menu). Once granted, it automatically detects access and enters the main interface.
+  - Go to **System Settings → Privacy & Security → Full Disk Access**, click `+`, add `build/SMSCleaner.app` (or your terminal app if running the CLI binary), and return to the window or relaunch.
   - Note: `build.sh` uses ad-hoc code signing (`codesign --sign -`), so rebuilding `build/SMSCleaner.app` changes its signature hash and may require toggling/re-adding it in Full Disk Access.
 
 ## Build & Run
@@ -81,8 +82,9 @@ SMSCleaner/
 │   ├── Models.swift            # Message model, sender classifier & preferences
 │   ├── TypedStreamParser.swift # Zero-copy attributedBody decoder
 │   ├── ChatDatabase.swift      # SQLite engine, transactions & online backup
-│   ├── SystemActions.swift     # Messages / imagent process control
+│   ├── SystemActions.swift     # Messages / imagent control & System Settings / relaunch helpers
 │   ├── Views.swift             # Custom AppKit views
+│   ├── PermissionGuideView.swift # Full Disk Access onboarding guide view
 │   ├── PreviewController.swift # Floating quick preview panel
 │   ├── AppDelegate.swift       # Main window controller & undo/redo stack
 │   └── main.swift              # Entry point
